@@ -1,8 +1,8 @@
 .SUFFIXES:
 
-ifeq ($(strip $(PSL1GHT)),)
-$(error "Please set PSL1GHT in your environment. export PSL1GHT=<path/to/PSL1GHT>")
-endif
+export PSL1GHT ?= /usr/local/ps3dev/psl1ght
+export PS3DEV ?= /usr/local/ps3dev
+export PATH := $(PATH):$(PS3DEV)/bin:$(PS3DEV)/ppu/bin:$(PS3DEV)/spu/bin:$(PSL1GHT)/bin
 
 include $(PSL1GHT)/ppu_rules
 
@@ -16,16 +16,12 @@ APPID		:=	STKM00001
 CONTENTID	:=	UP0001-$(APPID)_00-0000000000000000
 
 CFLAGS		:=	-g -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
-CXXFLAGS	:=	$(CFLAGS)
 LDFLAGS		:=	$(MACHDEP) -Wl,-Map,$(notdir $@).map
-
 LIBS		:=	-lGCM_sys -lrsx -lio -lsysutil -lsysmodule -lm
 
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 export OFILES	:=	$(CFILES:.c=.o)
-export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
-				$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
-				-I$(CURDIR)/$(BUILD)
+export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) -I$(CURDIR)/$(BUILD)
 export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
 .PHONY: all clean pkg
@@ -35,7 +31,6 @@ all: $(TARGET).self
 pkg: $(TARGET).pkg
 
 $(TARGET).pkg: $(TARGET).self
-	@echo "[XMB] Generating ICON0.PNG and PIC1.PNG..."
 	@python3 -c 'import zlib, struct; \
 	def png(w,h,r,g,b): \
 		raw = b"".join(b"\x00" + bytes([r,g,b])*w for _ in range(h)); \
@@ -46,9 +41,7 @@ $(TARGET).pkg: $(TARGET).self
 	@$(MAKE_FSELF_NPDRM) $(TARGET).elf EBOOT.BIN
 	@$(SFO) --title "$(TITLE)" --appid "$(APPID)" -f $(SFOXML) PARAM.SFO
 	@mkdir -p pkg/USRDIR
-	@cp PARAM.SFO pkg/
-	@cp ICON0.PNG pkg/
-	@cp PIC1.PNG pkg/
+	@cp PARAM.SFO ICON0.PNG PIC1.PNG pkg/
 	@cp EBOOT.BIN pkg/USRDIR/
 	@$(PKG) --contentid $(CONTENTID) pkg/ $(TARGET).pkg
 
@@ -62,9 +55,6 @@ $(TARGET).elf: $(BUILD) $(OFILES)
 
 $(BUILD):
 	@mkdir -p $@
-
-clean:
-	@rm -rf $(BUILD) $(TARGET).elf $(TARGET).self $(TARGET).pkg EBOOT.BIN PARAM.SFO ICON0.PNG PIC1.PNG pkg *.map
 
 %.o: $(SOURCES)/%.c
 	@$(CC) $(CFLAGS) -c $< -o $@
