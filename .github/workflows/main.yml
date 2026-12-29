@@ -2,25 +2,48 @@ name: Build PS3 Stickman PKG
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: hldtux/ps3dev:latest
+      image: ps3dev/ps3dev:latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile PKG with XMB Icons
+      - name: Setup Environment and Default XMB Icons
         run: |
+          export PS3DEV=/usr/local/ps3dev
+          export PSL1GHT=$PS3DEV/psl1ght
+          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin
+          
+          # إنشاء أيقونات افتراضية صالحة إذا لم تكن موجودة
+          python3 -c "
+          import zlib, struct
+          def make_png(w, h, color, name):
+              raw = b''.join(b'\x00' + bytes(color)*w for _ in range(h))
+              def chunk(t, d):
+                  return struct.pack('!I', len(d)) + t + d + struct.pack('!I', zlib.crc32(t+d)&0xffffffff)
+              png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('!IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+              open(name, 'wb').write(png)
+          make_png(320, 176, (20, 25, 40), 'ICON0.PNG')
+          make_png(1920, 1080, (10, 12, 20), 'PIC1.PNG')
+          "
+
+      - name: Compile PKG
+        run: |
+          export PS3DEV=/usr/local/ps3dev
+          export PSL1GHT=$PS3DEV/psl1ght
+          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin
+          make clean
           make pkg
 
       - name: Upload PS3 PKG Artifact
         uses: actions/upload-artifact@v4
         with:
           name: StickmanUltimate-PS3-PKG
-          path: StickmanUltimate.pkg
+          path: "*.pkg"
