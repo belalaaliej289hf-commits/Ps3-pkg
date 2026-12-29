@@ -1,11 +1,11 @@
 .SUFFIXES:
 
 ifeq ($(strip $(PSL1GHT)),)
-export PS3DEV := /usr/local/ps3dev
+export PS3DEV := /opt/ps3dev
 export PSL1GHT := $(PS3DEV)/psl1ght
 endif
 
-export PATH := $(PATH):$(PS3DEV)/bin:$(PS3DEV)/ppu/bin:$(PS3DEV)/spu/bin
+export PATH := $(PATH):$(PS3DEV)/bin:$(PS3DEV)/ppu/bin:$(PS3DEV)/spu/bin:$(PSL1GHT)/bin
 
 include $(PSL1GHT)/ppu_rules
 
