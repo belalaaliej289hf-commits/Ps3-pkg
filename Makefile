@@ -1,65 +1,61 @@
 .SUFFIXES:
 
+ifeq ($(strip $(PSL1GHT)),)
 export PS3DEV := /usr/local/ps3dev
-export PSL1GHT := $(PS3DEV)
-export PATH := $(PATH):$(PS3DEV)/bin:$(PS3DEV)/ppu/bin:$(PS3DEV)/spu/bin:$(PSL1GHT)/bin
+export PSL1GHT := $(PS3DEV)/psl1ght
+endif
+
+export PATH := $(PATH):$(PS3DEV)/bin:$(PS3DEV)/ppu/bin:$(PS3DEV)/spu/bin
 
 include $(PSL1GHT)/ppu_rules
 
-TARGET		:=	StickmanUltimate
-BUILD		:=	build
-SOURCES		:=	source
-INCLUDES	:=	include
+TARGET      := StickmanUltimate
+BUILD       := build
+SOURCES     := source
+INCLUDES    := include
 
-TITLE		:=	Stickman Ultimate PS3
-APPID		:=	STKM00001
-CONTENTID	:=	UP0001-$(APPID)_00-0000000000000000
+TITLE       := Stickman Ultimate PS3
+APPID       := STKM00001
+CONTENTID   := UP0001-$(APPID)_00-0000000000000000
+PKGFILES    := ICON0.PNG PIC1.PNG
 
-INC_AUTO	:=	$(shell dirname $$(dirname $$(find /usr/local/ps3dev -name "video.h" 2>/dev/null | head -n 1)))
-LIB_AUTO	:=	$(shell dirname $(INC_AUTO))/lib
+CFLAGS      := -g -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
+CXXFLAGS    := $(CFLAGS)
+LDFLAGS     := $(MACHDEP) -Wl,-Map,$(notdir $@).map
 
-export INCLUDE	:=	-I$(CURDIR)/$(INCLUDES) -I$(CURDIR)/$(BUILD) \
-				-I$(INC_AUTO) -I$(PSL1GHT)/ppu/include -I$(PSL1GHT)/include
-export LIBPATHS	:=	-L$(LIB_AUTO) -L$(PSL1GHT)/ppu/lib -L$(PSL1GHT)/lib
+LIBS        := -lrsx -lgcm_sys -lio -lsysutil -lsysmodule -lrt -llv2 -lm
 
-CFLAGS		:=	-g -O2 -w -mcpu=cell $(MACHDEP) $(INCLUDE)
-LDFLAGS		:=	$(MACHDEP) -Wl,-Map,$(notdir $@).map
-LIBS		:=	-lGCM_sys -lrsx -lio -lsysutil -lsysmodule -lm
+CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+OFILES      := $(CFILES:.c=.o)
 
-CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-export OFILES	:=	$(CFILES:.c=.o)
+export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
+export DEPSDIR := $(CURDIR)/$(BUILD)
 
 .PHONY: all clean pkg
 
-all: $(TARGET).self
-
-pkg: $(TARGET).pkg
-
-$(TARGET).pkg: $(TARGET).self
-	@python3 -c 'import zlib, struct; \
-	def png(w,h,r,g,b): \
-		raw = b"".join(b"\x00" + bytes([r,g,b])*w for _ in range(h)); \
-		def chunk(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff); \
-		return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB",w,h,8,2,0,0,0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""); \
-	open("ICON0.PNG","wb").write(png(320,176,180,20,20)); \
-	open("PIC1.PNG","wb").write(png(1920,1080,15,15,25))'
-	@$(MAKE_FSELF_NPDRM) $(TARGET).elf EBOOT.BIN
-	@$(SFO) --title "$(TITLE)" --appid "$(APPID)" -f $(SFOXML) PARAM.SFO
-	@mkdir -p pkg/USRDIR
-	@cp PARAM.SFO ICON0.PNG PIC1.PNG pkg/
-	@cp EBOOT.BIN pkg/USRDIR/
-	@$(PKG) --contentid $(CONTENTID) pkg/ $(TARGET).pkg
-
-$(TARGET).self: $(TARGET).elf
-	@$(STRIP) $< -o $(BUILD)/$(TARGET).stripped.elf
-	@$(SPRX) $(BUILD)/$(TARGET).stripped.elf
-	@$(FSELF) $(BUILD)/$(TARGET).stripped.elf $@
-
-$(TARGET).elf: $(BUILD) $(OFILES)
-	@$(LD) $(LDFLAGS) $(OFILES) $(LIBPATHS) $(LIBS) -o $@
+all: $(BUILD) $(TARGET).self
 
 $(BUILD):
-	@mkdir -p $@
+	@[ -d $@ ] || mkdir -p $@
 
-%.o: $(SOURCES)/%.c
+$(TARGET).elf: $(addprefix $(BUILD)/,$(OFILES))
+	@echo "Linking $@..."
+	@$(CC) $(LDFLAGS) $^ $(LIBPATHS) $(LIBS) -o $@
+
+$(BUILD)/%.o: %.c
+	@echo "Compiling $<..."
 	@$(CC) $(CFLAGS) -c $< -o $@
+
+pkg: all
+	@echo "Creating PKG..."
+	@$(FSELF) -n $(TARGET).self EBOOT.BIN
+	@$(SFO) --title "$(TITLE)" --appid "$(APPID)" -f $(PSL1GHT)/bin/sfo.xml PARAM.SFO
+	@mkdir -p pkg/USRDIR
+	@cp EBOOT.BIN pkg/USRDIR/
+	@cp PARAM.SFO pkg/
+	@cp ICON0.PNG pkg/ 2>/dev/null || true
+	@cp PIC1.PNG pkg/ 2>/dev/null || true
+	@$(PKG) --contentid $(CONTENTID) pkg/ $(TARGET).pkg
+
+clean:
+	@rm -rf $(BUILD) $(TARGET).elf $(TARGET).self EBOOT.BIN PARAM.SFO pkg *.pkg *.map
