@@ -2,25 +2,53 @@ name: Build PS3 Stickman PKG
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: ps3dev/ps3dev:latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile PKG with XMB Icons
+      - name: Install Dependencies and PS3DEV + PSL1GHT
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wget tar bzip2 xz-utils python3 zlib1g-dev libgmp-dev libmpfr-dev libmpc-dev
+          
+          # تحميل حزمة PS3DEV و PSL1GHT الجاهزة والمجمّعة مسبقاً
+          sudo mkdir -p /usr/local/ps3dev
+          sudo chown -R $USER:$USER /usr/local/ps3dev
+          wget -q https://github.com -O /tmp/ps3dev.tar.xz || \
+          wget -q https://github.com -O /tmp/ps3dev.tar.xz
+          tar -xf /tmp/ps3dev.tar.xz -C /usr/local/ps3dev --strip-components=1
+
+      - name: Setup Default XMB Icons
+        run: |
+          python3 -c "
+          import zlib, struct
+          def make_png(w, h, color, name):
+              raw = b''.join(b'\x00' + bytes(color)*w for _ in range(h))
+              def chunk(t, d):
+                  return struct.pack('!I', len(d)) + t + d + struct.pack('!I', zlib.crc32(t+d)&0xffffffff)
+              png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('!IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+              open(name, 'wb').write(png)
+          make_png(320, 176, (20, 25, 40), 'ICON0.PNG')
+          make_png(1920, 1080, (10, 12, 20), 'PIC1.PNG')
+          "
+
+      - name: Compile PKG
+        run: |
+          export PS3DEV=/usr/local/ps3dev
+          export PSL1GHT=$PS3DEV/psl1ght
+          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PSL1GHT/bin
+          make clean
           make pkg
 
       - name: Upload PS3 PKG Artifact
         uses: actions/upload-artifact@v4
         with:
           name: StickmanUltimate-PS3-PKG
-          path: StickmanUltimate.pkg
+          path: "*.pkg"
