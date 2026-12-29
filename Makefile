@@ -1,7 +1,7 @@
 .SUFFIXES:
 
-export PS3DEV ?= /usr/local/ps3dev
-export PSL1GHT ?= /usr/local/ps3dev
+export PS3DEV := /usr/local/ps3dev
+export PSL1GHT := $(PS3DEV)
 export PATH := $(PATH):$(PS3DEV)/bin:$(PS3DEV)/ppu/bin:$(PS3DEV)/spu/bin:$(PSL1GHT)/bin
 
 include $(PSL1GHT)/ppu_rules
@@ -21,8 +21,9 @@ LIBS		:=	-lGCM_sys -lrsx -lio -lsysutil -lsysmodule -lm
 
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 export OFILES	:=	$(CFILES:.c=.o)
-export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) -I$(CURDIR)/$(BUILD)
-export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+export INCLUDE	:=	-I$(CURDIR)/$(INCLUDES) -I$(CURDIR)/$(BUILD) \
+				-I$(PSL1GHT)/ppu/include -I$(PS3DEV)/portlibs/ppu/include
+export LIBPATHS	:=	-L$(PSL1GHT)/ppu/lib -L$(PS3DEV)/portlibs/ppu/lib
 
 .PHONY: all clean pkg
 
