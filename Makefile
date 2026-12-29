@@ -15,15 +15,19 @@ TITLE		:=	Stickman Ultimate PS3
 APPID		:=	STKM00001
 CONTENTID	:=	UP0001-$(APPID)_00-0000000000000000
 
+INC_AUTO	:=	$(shell dirname $$(dirname $$(find /usr/local/ps3dev -name "video.h" 2>/dev/null | head -n 1)))
+LIB_AUTO	:=	$(shell dirname $(INC_AUTO))/lib
+
+export INCLUDE	:=	-I$(CURDIR)/$(INCLUDES) -I$(CURDIR)/$(BUILD) \
+				-I$(INC_AUTO) -I$(PSL1GHT)/ppu/include -I$(PSL1GHT)/include
+export LIBPATHS	:=	-L$(LIB_AUTO) -L$(PSL1GHT)/ppu/lib -L$(PSL1GHT)/lib
+
 CFLAGS		:=	-g -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
 LDFLAGS		:=	$(MACHDEP) -Wl,-Map,$(notdir $@).map
 LIBS		:=	-lGCM_sys -lrsx -lio -lsysutil -lsysmodule -lm
 
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 export OFILES	:=	$(CFILES:.c=.o)
-export INCLUDE	:=	-I$(CURDIR)/$(INCLUDES) -I$(CURDIR)/$(BUILD) \
-				-I$(PSL1GHT)/ppu/include -I$(PS3DEV)/portlibs/ppu/include
-export LIBPATHS	:=	-L$(PSL1GHT)/ppu/lib -L$(PS3DEV)/portlibs/ppu/lib
 
 .PHONY: all clean pkg
 
