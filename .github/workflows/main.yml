@@ -1,0 +1,26 @@
+name: Build PS3 Stickman PKG
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ps3dev/ps3dev:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile PKG with XMB Icons
+        run: |
+          make pkg
+
+      - name: Upload PS3 PKG Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StickmanUltimate-PS3-PKG
+          path: StickmanUltimate.pkg
