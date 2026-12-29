@@ -216,3 +216,11 @@ int main() {
                     P[p].hp -= (B[b].type == 2 ? 60 : 20); B[b].act = 0; break;
                 }
             }
+            if (mode != 2 && actE == 0) { wave++; spawnWave(); }
+            if (alive == 0 || (mode == 2 && numP > 1 && alive <= 1)) state = 0;
+        }
+        gcmSetFlip(ctx, curBuf); rsxFlushBuffer(ctx); gcmSetWaitFlip(ctx); curBuf = !curBuf;
+    }
+    ioPadEnd();
+    return 0;
+}
