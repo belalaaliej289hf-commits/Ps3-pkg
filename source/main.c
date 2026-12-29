@@ -25,7 +25,7 @@ void sys_cb(u64 st, u64 p, void *u) { if (st == SYSUTIL_EXIT_GAME) running = 0; 
 
 void initScreen() {
     void *host = memalign(1024*1024, 1024*1024*16);
-    ctx = rsxInit(0x10000, 1024*1024*16, host);
+    rsxInit(&ctx, 0x10000, 1024*1024*16, host);
     videoState st; videoGetState(0, 0, &st);
     videoResolution res; videoGetResolution(st.displayMode.resolution, &res);
     videoConfiguration vc = {0};
@@ -216,11 +216,3 @@ int main() {
                     P[p].hp -= (B[b].type == 2 ? 60 : 20); B[b].act = 0; break;
                 }
             }
-            if (mode != 2 && actE == 0) { wave++; spawnWave(); }
-            if (alive == 0 || (mode == 2 && numP > 1 && alive <= 1)) state = 0;
-        }
-        gcmSetFlip(ctx, curBuf); rsxFlushBuffer(ctx); gcmSetWaitFlip(ctx); curBuf = !curBuf;
-    }
-    ioPadEnd();
-    return 0;
-}
