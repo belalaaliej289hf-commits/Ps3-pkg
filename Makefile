@@ -22,7 +22,7 @@ export INCLUDE	:=	-I$(CURDIR)/$(INCLUDES) -I$(CURDIR)/$(BUILD) \
 				-I$(INC_AUTO) -I$(PSL1GHT)/ppu/include -I$(PSL1GHT)/include
 export LIBPATHS	:=	-L$(LIB_AUTO) -L$(PSL1GHT)/ppu/lib -L$(PSL1GHT)/lib
 
-CFLAGS		:=	-g -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
+CFLAGS		:=	-g -O2 -w -mcpu=cell $(MACHDEP) $(INCLUDE)
 LDFLAGS		:=	$(MACHDEP) -Wl,-Map,$(notdir $@).map
 LIBS		:=	-lGCM_sys -lrsx -lio -lsysutil -lsysmodule -lm
 
