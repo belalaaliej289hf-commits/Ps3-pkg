@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: ps3dev/ps3dev:latest
+      image: hldtux/ps3dev:latest
 
     steps:
       - name: Checkout repository
@@ -21,7 +21,6 @@ jobs:
           export PSL1GHT=$PS3DEV/psl1ght
           export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin
           
-          # إنشاء أيقونات افتراضية صالحة إذا لم تكن موجودة
           python3 -c "
           import zlib, struct
           def make_png(w, h, color, name):
