@@ -1,71 +1,40 @@
-# تحديد المسارات الأساسية للنظام والمكتبات
-ifeq ($(strip $(PSL1GHT)),)
-export PSL1GHT := $(PS3DEV)/psl1ght
-endif
+name: Build PS3 PKG
 
-include $(PSL1GHT)/ppu_rules
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
-# اسم اللعبة وبيانات ملف الـ PKG (عدّلها بما يناسب لعبتك)
-TITLE       := Stickman Game
-APPID       := STKM00001
-CONTENTID   := UP0001-$(APPID)_00-0000000000000001
-TARGET      := $(notdir $(CURDIR))
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ps3dev/ps3dev:latest
 
-# مجلدات الكود والملفات المترجمة والبيانات (الصور والأصوات)
-BUILD       := build
-SOURCES     := source
-DATA        := data
-INCLUDES    := include
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-# إعدادات المترجم (C و C++)
-CFLAGS      := -g -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
-CXXFLAGS    := $(CFLAGS)
-LDFLAGS     := $(MACHDEP) -Wl,-Map,$(notdir $@).map
+      - name: Install PSL1GHT
+        run: |
+          export PS3DEV=/usr/local/ps3dev
+          export PSL1GHT=$PS3DEV/psl1ght
+          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PSL1GHT/bin
+          if [ ! -f "$PSL1GHT/ppu_rules" ]; then
+            gh repo clone ps3dev/PSL1GHT /tmp/PSL1GHT
+            cd /tmp/PSL1GHT
+            make && make install
+          fi
 
-# المكتبات المستخدمة (للرسومات، التحكم، الصوت، والرياضيات)
-LIBS        := -lrsx -lgcm_sys -lnet -lio -lsysutil -lsysmodule -lpng -lz -lm
+      - name: Compile PKG
+        run: |
+          export PS3DEV=/usr/local/ps3dev
+          export PSL1GHT=$PS3DEV/psl1ght
+          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PSL1GHT/bin
+          make pkg
 
-# البحث التلقائي عن ملفات الكود
-CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-CPPFILES    := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
-SFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
-BINFILES    := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
-
-# إعداد ملفات الإخراج
-export OUTPUT   := $(CURDIR)/$(TARGET)
-export VPATH    := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
-                   $(foreach dir,$(DATA),$(CURDIR)/$(dir))
-export DEPSDIR  := $(CURDIR)/$(BUILD)
-
-export OFILES   := $(addsuffix .o,$(BINFILES)) \
-                   $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
-
-export INCLUDE  := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
-                   $(foreach dir,$(LIBDIRS),-I$(dir)/include) \
-                   -I$(CURDIR)/$(BUILD)
-
-export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
-
-.PHONY: $(BUILD) clean pkg
-
-all: $(BUILD)
-
-$(BUILD):
-	@[ -d $@ ] || mkdir -p $@
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
-
-clean:
-	@echo clean ...
-	@rm -fr $(BUILD) $(OUTPUT).elf $(OUTPUT).self $(OUTPUT).pkg
-
-# أمر بناء ملف التثبيت النهائي PKG للبلايستيشن 3
-pkg: $(OUTPUT).pkg
-
-$(OUTPUT).pkg: $(OUTPUT).self
-	@echo "Creating PKG..."
-	@mkdir -p $(BUILD)/pkg/USRDIR
-	@cp $(OUTPUT).self $(BUILD)/pkg/USRDIR/EBOOT.BIN
-	@sfo.py -t "HG" -a "$(APPID)" -n "$(TITLE)" $(BUILD)/pkg/PARAM.SFO
-	@pkg.py --contentid $(CONTENTID) $(BUILD)/pkg/ $(OUTPUT).pkg
-
--include $(DEPSDIR)/*.d
+      - name: Upload PS3 PKG Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stickman-ps3-pkg
+          path: "*.pkg"
