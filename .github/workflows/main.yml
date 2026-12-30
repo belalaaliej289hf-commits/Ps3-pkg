@@ -1,48 +1,71 @@
-name: Build PS3 Stickman PKG
+# تحديد المسارات الأساسية للنظام والمكتبات
+ifeq ($(strip $(PSL1GHT)),)
+export PSL1GHT := $(PS3DEV)/psl1ght
+endif
 
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
+include $(PSL1GHT)/ppu_rules
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    container:
-      image: hldtux/ps3dev:latest
+# اسم اللعبة وبيانات ملف الـ PKG (عدّلها بما يناسب لعبتك)
+TITLE       := Stickman Game
+APPID       := STKM00001
+CONTENTID   := UP0001-$(APPID)_00-0000000000000001
+TARGET      := $(notdir $(CURDIR))
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+# مجلدات الكود والملفات المترجمة والبيانات (الصور والأصوات)
+BUILD       := build
+SOURCES     := source
+DATA        := data
+INCLUDES    := include
 
-      - name: Setup Environment and Default XMB Icons
-        run: |
-          export PS3DEV=/usr/local/ps3dev
-          export PSL1GHT=$PS3DEV/psl1ght
-          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin
-          
-          python3 -c "
-          import zlib, struct
-          def make_png(w, h, color, name):
-              raw = b''.join(b'\x00' + bytes(color)*w for _ in range(h))
-              def chunk(t, d):
-                  return struct.pack('!I', len(d)) + t + d + struct.pack('!I', zlib.crc32(t+d)&0xffffffff)
-              png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('!IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
-              open(name, 'wb').write(png)
-          make_png(320, 176, (20, 25, 40), 'ICON0.PNG')
-          make_png(1920, 1080, (10, 12, 20), 'PIC1.PNG')
-          "
+# إعدادات المترجم (C و C++)
+CFLAGS      := -g -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
+CXXFLAGS    := $(CFLAGS)
+LDFLAGS     := $(MACHDEP) -Wl,-Map,$(notdir $@).map
 
-      - name: Compile PKG
-        run: |
-          export PS3DEV=/usr/local/ps3dev
-          export PSL1GHT=$PS3DEV/psl1ght
-          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin
-          make clean
-          make pkg
+# المكتبات المستخدمة (للرسومات، التحكم، الصوت، والرياضيات)
+LIBS        := -lrsx -lgcm_sys -lnet -lio -lsysutil -lsysmodule -lpng -lz -lm
 
-      - name: Upload PS3 PKG Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: StickmanUltimate-PS3-PKG
-          path: "*.pkg"
+# البحث التلقائي عن ملفات الكود
+CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES    := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+SFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+BINFILES    := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
+
+# إعداد ملفات الإخراج
+export OUTPUT   := $(CURDIR)/$(TARGET)
+export VPATH    := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
+                   $(foreach dir,$(DATA),$(CURDIR)/$(dir))
+export DEPSDIR  := $(CURDIR)/$(BUILD)
+
+export OFILES   := $(addsuffix .o,$(BINFILES)) \
+                   $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
+
+export INCLUDE  := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
+                   $(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+                   -I$(CURDIR)/$(BUILD)
+
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+
+.PHONY: $(BUILD) clean pkg
+
+all: $(BUILD)
+
+$(BUILD):
+	@[ -d $@ ] || mkdir -p $@
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+clean:
+	@echo clean ...
+	@rm -fr $(BUILD) $(OUTPUT).elf $(OUTPUT).self $(OUTPUT).pkg
+
+# أمر بناء ملف التثبيت النهائي PKG للبلايستيشن 3
+pkg: $(OUTPUT).pkg
+
+$(OUTPUT).pkg: $(OUTPUT).self
+	@echo "Creating PKG..."
+	@mkdir -p $(BUILD)/pkg/USRDIR
+	@cp $(OUTPUT).self $(BUILD)/pkg/USRDIR/EBOOT.BIN
+	@sfo.py -t "HG" -a "$(APPID)" -n "$(TITLE)" $(BUILD)/pkg/PARAM.SFO
+	@pkg.py --contentid $(CONTENTID) $(BUILD)/pkg/ $(OUTPUT).pkg
+
+-include $(DEPSDIR)/*.d
